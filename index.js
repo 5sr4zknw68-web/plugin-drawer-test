@@ -12,13 +12,8 @@ jQuery(() => {
       <div id="pd-body">
         <div id="pd-list"></div>
         <label><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
-        <label><input type="checkbox" id="pd-tt"> TT 顶部和底部适配</label>
-        <label>填充方式 <select id="pd-fill"><option value="wall">跟随壁纸</option><option value="color">纯色</option></select></label>
-        <label>纯色颜色 <input type="color" id="pd-c1"></label>
-        <small id="pd-info"></small>
       </div>
     </aside>
-    <div id="pd-topfill"></div>
   `);
 
   // ---------- 展开 / 收起 ----------
@@ -210,7 +205,6 @@ jQuery(() => {
 
   function open() {
     buildList();
-    showInfo();
     $('#pd-panel, #pd-mask').addClass('pd-open');
   }
   function close() {
@@ -257,67 +251,14 @@ jQuery(() => {
   place();
 
   // ---------- 开关 ----------
-  // 把壁纸或纯色同时铺给 html 和 body，让它延伸进安全区
-  function paintRoot(on) {
-    for (const el of [document.documentElement, document.body]) {
-      ['background-image', 'background-color', 'background-size', 'background-position'].forEach(p => el.style.removeProperty(p));
-      if (!on) continue;
-      const set = (p, v) => el.style.setProperty(p, v, 'important');
-      set('background-color', load('pd-c1', '#f4f4f4'));
-      if (load('pd-fill3', 'wall') === 'color') {
-        set('background-image', 'none');
-        continue;
-      }
-      const bg = ['#bg_custom', '#bg1']
-        .map(sel => document.querySelector(sel))
-        .map(n => n && getComputedStyle(n).backgroundImage)
-        .find(v => v && v !== 'none');
-      if (bg) {
-        set('background-image', bg);
-        set('background-size', 'cover');
-        set('background-position', 'center');
-      }
-    }
-  }
-
-  [['#pd-fill', 'pd-fill3', 'wall'], ['#pd-c1', 'pd-c1', '#f4f4f4']].forEach(([id, key, def]) => {
-    $(id).val(load(key, def)).on('input change', function () {
-      save(key, this.value);
-      paintRoot($('body').hasClass('pd-tt-fit'));
-    });
-  });
-
-  // 换美化或换壁纸后自动重新取色
-  let repaintTimer;
-  const repaint = () => {
-    clearTimeout(repaintTimer);
-    repaintTimer = setTimeout(() => {
-      if ($('body').hasClass('pd-tt-fit')) paintRoot(true);
-    }, 800);
-  };
-  const watcher = new MutationObserver(repaint);
-  watcher.observe(document.head, { childList: true, subtree: true, characterData: true });
-  ['#bg1', '#bg_custom'].forEach(sel => {
-    const el = document.querySelector(sel);
-    if (el) watcher.observe(el, { attributes: true });
-  });
-  $(document).on('change', '#themes', repaint);
-
-  function showInfo() {
-    const css = getComputedStyle(document.documentElement);
-    const v = n => css.getPropertyValue(n).trim() || '无';
-    $('#pd-info').text(`顶部留白 ${v('--tt-inset-top')}，底部 ${v('--tt-inset-bottom')}，页面高 ${window.innerHeight}，屏幕高 ${screen.height}`);
-  }
   function toggle(id, cls, key) {
     const set = on => {
       $('body').toggleClass(cls, on);
       $(id).prop('checked', on);
       save(key, on);
-      if (cls === 'pd-tt-fit') setTimeout(() => paintRoot(on), 800);
     };
     $(id).on('change', function () { set(this.checked); });
     set(load(key, false) === true);
   }
   toggle('#pd-hide', 'pd-hide-top', 'pd-hide-top2');
-  toggle('#pd-tt', 'pd-tt-fit', 'pd-tt-fit');
 });

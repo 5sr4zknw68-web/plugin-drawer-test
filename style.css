@@ -61,7 +61,6 @@
 /* 隐藏顶栏图标 */
 body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle { display: none !important; }
 
-#pd-topfill { display: none; }
 
 /* 防止展开后是空白 */
 #pd-panel .pd-slot > .drawer-content,
