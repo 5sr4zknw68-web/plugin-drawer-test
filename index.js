@@ -13,6 +13,9 @@ jQuery(() => {
         <div id="pd-list"></div>
         <label><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
         <label><input type="checkbox" id="pd-tt"> TT 顶部和底部适配</label>
+        <label>填充方式 <select id="pd-fill"><option value="auto">自动取色</option><option value="color">手动纯色</option><option value="wall">壁纸</option></select></label>
+        <label>顶部颜色 <input type="color" id="pd-c1"></label>
+        <label>底部颜色 <input type="color" id="pd-c2"></label>
         <small id="pd-info"></small>
       </div>
     </aside>
@@ -52,14 +55,14 @@ jQuery(() => {
   let hiddenFloats = load('pd-floats', {}); // { 选择器: 名字 }
   const floatStyle = $('<style id="pd-float-style"></style>').appendTo('head');
   function applyFloats() {
-    floatStyle.text(Object.keys(hiddenFloats).map(s => s + '{display:none !important}').join('\n'));
+    floatStyle.text(Object.keys(hiddenFloats).map(s => `html ${s}:not(#pd_a):not(#pd_b):not(#pd_c){display:none !important;visibility:hidden !important;opacity:0 !important;pointer-events:none !important}`).join('\n'));
   }
   applyFloats();
 
   function selectorOf(el) {
     if (el.id) return '#' + CSS.escape(el.id);
-    const cls = [...el.classList].map(c => '.' + CSS.escape(c)).join('');
-    return cls ? el.tagName.toLowerCase() + cls : null;
+    const first = el.classList[0];
+    return first ? el.tagName.toLowerCase() + '.' + CSS.escape(first) : null;
   }
 
   function pick() {
@@ -276,13 +279,63 @@ jQuery(() => {
       if (img && img !== 'none') { image = img; break; }
     }
     const top = color('#top-bar', '#top-settings-holder', 'body');
+    let base = top;
+    const mode = load('pd-fill2', 'auto');
+    if (mode === 'auto') {
+      // 依次查看元素本身和装饰层，取第一个不透明的颜色
+      const pickColor = sels => {
+        for (const sel of sels) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          for (const pseudo of [null, '::before', '::after']) {
+            const st = getComputedStyle(el, pseudo);
+            const found = [st.backgroundColor, ...(st.backgroundImage.match(/rgba?\([^)]*\)/g) || [])];
+            const c = found.find(v => {
+              const n = v.match(/[\d.]+/g);
+              return n && (n.length < 4 || Number(n[3]) > 0.3);
+            });
+            if (c) return c.replace(/rgba\(([^,]+,[^,]+,[^,]+),[^)]+\)/, 'rgb($1)');
+          }
+        }
+        return getComputedStyle(document.body).backgroundColor;
+      };
+      base = pickColor(['#top-bar', '#top-settings-holder', '#chat', 'body']);
+      image = `linear-gradient(${base} 50%, ${pickColor(['#form_sheld', '#send_form', '#chat', 'body'])} 50%)`;
+    }
+    if (mode === 'color') {
+      base = load('pd-c1', '#f4f4f4');
+      image = `linear-gradient(${base} 50%, ${load('pd-c2', '#808389')} 50%)`;
+    }
     if (image === 'none') image = `linear-gradient(${top} 50%, ${color('#form_sheld', '#send_form', 'body')} 50%)`;
     const set = (p, v) => root.style.setProperty(p, v, 'important');
-    set('background-color', top);
+    set('background-color', base);
     set('background-image', image);
     set('background-size', 'cover');
     set('background-position', 'center');
   }
+  [['#pd-fill', 'pd-fill2', 'auto'], ['#pd-c1', 'pd-c1', '#f4f4f4'], ['#pd-c2', 'pd-c2', '#808389']].forEach(([id, key, def]) => {
+    $(id).val(load(key, def)).on('input change', function () {
+      save(key, this.value);
+      paintRoot($('body').hasClass('pd-tt-fit'));
+    });
+  });
+
+  // 换美化或换壁纸后自动重新取色
+  let repaintTimer;
+  const repaint = () => {
+    clearTimeout(repaintTimer);
+    repaintTimer = setTimeout(() => {
+      if ($('body').hasClass('pd-tt-fit')) paintRoot(true);
+    }, 800);
+  };
+  const watcher = new MutationObserver(repaint);
+  watcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+  ['#bg1', '#bg_custom'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) watcher.observe(el, { attributes: true });
+  });
+  $(document).on('change', '#themes', repaint);
+
   function showInfo() {
     const css = getComputedStyle(document.documentElement);
     const v = n => css.getPropertyValue(n).trim() || '无';
