@@ -1,120 +1,216 @@
-// 插件收纳侧边栏
+// 插件收纳侧边栏 v2
 jQuery(() => {
   const $ = window.jQuery;
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
   $('body').append(`
-    <button id="pd-handle" type="button" title="打开插件收纳">
-      <i class="fa-solid fa-puzzle-piece"></i>
-    </button>
+    <div id="pd-handle" title="插件收纳"><i class="fa-solid fa-puzzle-piece"></i></div>
     <div id="pd-mask"></div>
     <aside id="pd-panel">
-      <header>
-        <b>插件收纳</b>
-        <button id="pd-close" type="button" title="关闭"><i class="fa-solid fa-xmark"></i></button>
-      </header>
+      <header><b>插件收纳</b><button id="pd-close" type="button"><i class="fa-solid fa-xmark"></i></button></header>
       <div id="pd-body">
-        <h4>顶栏功能</h4>
-        <div id="pd-top"></div>
-        <label id="pd-hide-row"><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
-        <h4>快捷功能</h4>
-        <div id="pd-actions"></div>
-        <h4>插件设置</h4>
-        <div id="pd-settings"></div>
+        <div id="pd-list"></div>
+        <label><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
+        <label><input type="checkbox" id="pd-tt"> TT 顶部和底部适配</label>
+        <small id="pd-info"></small>
       </div>
     </aside>
+    <div id="pd-topfill"></div>
   `);
 
-  // 记录设置区原来的位置，关闭时放回去
-  const moved = [];
+  // ---------- 展开 / 收起 ----------
+  let borrowed = null; // 当前借来的面板
 
-  // 顶栏按钮：只“遥控”原按钮，不搬动它们
-  function buildTop() {
-    const $box = $('#pd-top').empty();
-    $('#top-settings-holder > .drawer').each(function () {
-      const toggle = this.querySelector(':scope > .drawer-toggle');
-      if (!toggle) return;
-      const icon = toggle.querySelector('.drawer-icon') || toggle;
-      const name = icon.getAttribute('title') || toggle.getAttribute('title') || this.id || '未命名';
-      const fa = Array.from(icon.classList).filter(c => c.startsWith('fa-')).join(' ');
-
-      const $btn = $('<button type="button" class="pd-action"></button>');
-      if (fa) $btn.append($('<i></i>').attr('class', fa));
-      $btn.append($('<span></span>').text(name));
-      $btn.on('click', () => {
-        close();
-        setTimeout(() => toggle.click(), 80);
-      });
-      $box.append($btn);
-    });
-    if (!$box.children().length) $box.text('没有找到顶栏按钮');
+  function collapse() {
+    if (borrowed) {
+      borrowed.mark.replaceWith(borrowed.el);
+      borrowed = null;
+    }
+    $('.pd-row').removeClass('pd-expanded').find('.pd-slot').empty();
   }
 
-  // 隐藏顶栏图标的开关（会记住选择）
-  function setHideTop(on) {
-    $('body').toggleClass('pd-hide-top', on);
-    $('#pd-hide').prop('checked', on);
-    try { localStorage.setItem('pd-hide-top', on ? '1' : '0'); } catch (e) {}
-  }
-  let saved = false;
-  try { saved = localStorage.getItem('pd-hide-top') === '1'; } catch (e) {}
-  setHideTop(saved);
-  $('#pd-hide').on('change', function () { setHideTop(this.checked); });
-
-  // 魔棒菜单里的按钮：在侧边栏里做一份“遥控器”
-  function buildActions() {
-    const $box = $('#pd-actions').empty();
+  function quickActions(slot) {
     const all = $('#extensionsMenu').find('.list-group-item, .interactable').toArray();
-    // 去掉嵌套的重复项
-    const items = all.filter(el => !all.some(other => other !== el && other.contains(el)));
-    $(items).each(function () {
-      const original = this;
+    all.filter(el => !all.some(o => o !== el && o.contains(el))).forEach(original => {
       const text = $(original).text().trim();
-      const hidden = $(original).parentsUntil('#extensionsMenu').addBack()
-        .toArray().some(el => el.style.display === 'none');
-      if (!text || hidden) return;
-
-      const $btn = $('<button type="button" class="pd-action"></button>');
+      if (!text || original.style.display === 'none') return;
       const icon = $(original).find('[class*="fa-"]').addBack('[class*="fa-"]').first().attr('class');
+      const $btn = $('<button type="button" class="pd-action"></button>');
       if (icon) $btn.append($('<i></i>').attr('class', icon));
-      $btn.append($('<span></span>').text(text));
-      $btn.on('click', () => {
+      $btn.append($('<span></span>').text(text)).on('click', () => {
         close();
         setTimeout(() => original.click(), 50);
       });
-      $box.append($btn);
+      slot.append($btn[0]);
     });
-    if (!$box.children().length) $box.text('暂时没有快捷功能');
+    if (!slot.children.length) slot.textContent = '暂时没有快捷功能';
   }
 
-  // 把扩展页的设置抽屉整个搬进侧边栏（功能保持可用）
-  function borrowSettings() {
-    if (moved.length) return;
-    ['#extensions_settings', '#extensions_settings2'].forEach(id => {
-      const el = document.querySelector(id);
-      if (!el) return;
-      const mark = document.createComment('pd');
-      el.before(mark);
-      document.getElementById('pd-settings').append(el);
-      moved.push({ el, mark });
-    });
+  function borrow(drawer, slot) {
+    const el = drawer.querySelector(':scope > .drawer-content');
+    if (!el) return;
+    // 如果原面板开着，先关掉
+    if (el.classList.contains('openDrawer')) drawer.querySelector('.drawer-toggle')?.click();
+    const mark = document.createComment('pd');
+    el.before(mark);
+    slot.append(el);
+    borrowed = { el, mark };
   }
 
-  function returnSettings() {
-    moved.splice(0).forEach(({ el, mark }) => mark.replaceWith(el));
+  function addRow(key, name, iconClass, fill) {
+    const $row = $(`<div class="pd-row">
+      <div class="pd-head">
+        <i class="pd-icon"></i><span></span>
+        <i class="fa-solid fa-chevron-right pd-arrow"></i>
+        <i class="fa-solid fa-grip-vertical pd-grip" title="长按拖动排序"></i>
+      </div>
+      <div class="pd-slot"></div>
+    </div>`).attr('data-key', key);
+    $row.find('.pd-icon').addClass(iconClass);
+    $row.find('span').text(name);
+    $row.find('.pd-head').on('click', e => {
+      if ($(e.target).hasClass('pd-grip')) return;
+      const wasOpen = $row.hasClass('pd-expanded');
+      collapse();
+      if (wasOpen) return;
+      $row.addClass('pd-expanded');
+      fill($row.find('.pd-slot')[0]);
+    });
+    dragSort($row[0], $row.find('.pd-grip')[0]);
+    $('#pd-list').append($row);
+  }
+
+  function buildList() {
+    $('#pd-list').empty();
+    addRow('quick', '快捷插件功能', 'fa-solid fa-bolt', quickActions);
+    $('#top-settings-holder > .drawer').each(function () {
+      const drawer = this;
+      const icon = drawer.querySelector('.drawer-icon');
+      if (!icon) return;
+      const name = icon.getAttribute('title') || drawer.id || '未命名';
+      const fa = Array.from(icon.classList).filter(c => c.startsWith('fa-')).join(' ');
+      addRow(drawer.id || name, name, fa, slot => borrow(drawer, slot));
+    });
+    const order = load('pd-order', []);
+    const rank = el => { const i = order.indexOf(el.dataset.key); return i < 0 ? 999 : i; };
+    $('#pd-list').append($('#pd-list > .pd-row').toArray().sort((a, b) => rank(a) - rank(b)));
+  }
+
+  // ---------- 长按排序 ----------
+  function dragSort(row, grip) {
+    let timer, active = false;
+    grip.addEventListener('pointerdown', e => {
+      grip.setPointerCapture(e.pointerId);
+      timer = setTimeout(() => {
+        collapse();
+        active = true;
+        row.classList.add('pd-dragging');
+      }, 300);
+    });
+    grip.addEventListener('pointermove', e => {
+      if (!active) return;
+      const others = [...document.querySelectorAll('#pd-list > .pd-row')].filter(r => r !== row);
+      const next = others.find(r => {
+        const b = r.getBoundingClientRect();
+        return e.clientY < b.top + b.height / 2;
+      });
+      const list = document.getElementById('pd-list');
+      // 移动“别人”而不是自己，手指的捕获才不会丢
+      others.forEach(r => list.insertBefore(r, row));
+      const after = next ? others.slice(others.indexOf(next)) : [];
+      after.forEach(r => list.append(r));
+    });
+    const end = () => {
+      clearTimeout(timer);
+      if (!active) return;
+      active = false;
+      row.classList.remove('pd-dragging');
+      save('pd-order', [...document.querySelectorAll('#pd-list > .pd-row')].map(r => r.dataset.key));
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
   }
 
   function open() {
-    buildTop();
-    buildActions();
-    borrowSettings();
+    buildList();
+    showInfo();
     $('#pd-panel, #pd-mask').addClass('pd-open');
   }
-
   function close() {
+    collapse();
     $('#pd-panel, #pd-mask').removeClass('pd-open');
-    returnSettings();
   }
-
-  $('#pd-handle').on('click', open);
   $('#pd-close, #pd-mask').on('click', close);
+
+  // ---------- 可拖动的小把手 ----------
+  const handle = document.getElementById('pd-handle');
+  let pos = load('pd-pos', { side: 'right', y: 0.4 });
+  let start = null, moved = false;
+
+  function place() {
+    handle.style.left = handle.style.right = '';
+    handle.style.top = Math.min(Math.max(pos.y, 0.05), 0.88) * window.innerHeight + 'px';
+    handle.classList.toggle('pd-left', pos.side === 'left');
+    $('#pd-panel').toggleClass('pd-left', pos.side === 'left');
+  }
+  handle.addEventListener('pointerdown', e => {
+    handle.setPointerCapture(e.pointerId);
+    start = { x: e.clientX, y: e.clientY };
+    moved = false;
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!start) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) moved = true;
+    if (!moved) return;
+    handle.style.right = 'auto';
+    handle.style.left = e.clientX - 17 + 'px';
+    handle.style.top = e.clientY - 26 + 'px';
+  });
+  handle.addEventListener('pointerup', e => {
+    if (!start) return;
+    start = null;
+    if (!moved) return;
+    pos = { side: e.clientX < window.innerWidth / 2 ? 'left' : 'right', y: (e.clientY - 26) / window.innerHeight };
+    save('pd-pos', pos);
+    place();
+  });
+  handle.addEventListener('pointercancel', () => { start = null; place(); });
+  handle.addEventListener('click', () => { if (!moved) open(); });
+  window.addEventListener('resize', place);
+  place();
+
+  // ---------- 开关 ----------
+  function paintTop() {
+    const fill = document.getElementById('pd-topfill');
+    fill.removeAttribute('style');
+    for (const [sel, pseudo] of [['#top-bar'], ['#top-bar', '::before'], ['#top-settings-holder'], ['#top-settings-holder', '::before']]) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const s = getComputedStyle(el, pseudo || null);
+      const clear = s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent';
+      if (clear && s.backgroundImage === 'none') continue;
+      fill.style.backgroundColor = s.backgroundColor;
+      fill.style.backgroundImage = s.backgroundImage;
+      fill.style.backgroundSize = s.backgroundSize;
+      return;
+    }
+  }
+  function showInfo() {
+    const css = getComputedStyle(document.documentElement);
+    const v = n => css.getPropertyValue(n).trim() || '无';
+    $('#pd-info').text(`顶部留白 ${v('--tt-inset-top')}，底部 ${v('--tt-inset-bottom')}，页面高 ${window.innerHeight}，屏幕高 ${screen.height}`);
+  }
+  function toggle(id, cls, key) {
+    const set = on => {
+      $('body').toggleClass(cls, on);
+      $(id).prop('checked', on);
+      save(key, on);
+      if (cls === 'pd-tt-fit' && on) setTimeout(paintTop, 500);
+    };
+    $(id).on('change', function () { set(this.checked); });
+    set(load(key, false) === true);
+  }
+  toggle('#pd-hide', 'pd-hide-top', 'pd-hide-top2');
+  toggle('#pd-tt', 'pd-tt-fit', 'pd-tt-fit');
 });

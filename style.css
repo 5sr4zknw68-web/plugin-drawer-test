@@ -1,116 +1,68 @@
-/* 右侧小把手 */
+/* 小把手 */
 #pd-handle {
-  position: fixed;
-  right: 0;
-  top: 40dvh;
-  z-index: 3400;
-  width: 34px;
-  height: 52px;
+  position: fixed; right: 0; z-index: 3400;
+  width: 34px; height: 52px;
+  display: flex; align-items: center; justify-content: center;
   border: 1px solid var(--SmartThemeBorderColor);
-  border-right: 0;
   border-radius: 14px 0 0 14px;
   background: var(--SmartThemeBlurTintColor);
   color: var(--SmartThemeBodyColor);
-  cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
+#pd-handle.pd-left { right: auto; left: 0; border-radius: 0 14px 14px 0; }
 
-/* 遮罩 */
-#pd-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100dvh;
-  z-index: 3500;
-  background: rgba(0, 0, 0, 0.35);
-  display: none;
-}
+#pd-mask { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; z-index: 3500; background: rgba(0,0,0,.35); display: none; }
 #pd-mask.pd-open { display: block; }
 
 /* 侧边栏 */
 #pd-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  width: min(380px, 90vw);
-  height: 100dvh;
-  z-index: 3501;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  position: fixed; top: 0; right: 0; z-index: 3501;
+  width: min(400px, 92vw); height: 100dvh; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  padding-top: var(--tt-inset-top, env(safe-area-inset-top, 0px));
+  padding-bottom: var(--tt-inset-bottom, env(safe-area-inset-bottom, 0px));
   background: var(--SmartThemeBlurTintColor);
   color: var(--SmartThemeBodyColor);
-  border-left: 1px solid var(--SmartThemeBorderColor);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transform: translateX(100%);
-  visibility: hidden;
-  transition: transform 0.25s, visibility 0.25s;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transform: translateX(100%); visibility: hidden;
+  transition: transform .25s, visibility .25s;
 }
-#pd-panel.pd-open {
-  transform: translateX(0);
-  visibility: visible;
+#pd-panel.pd-left { right: auto; left: 0; transform: translateX(-100%); }
+#pd-panel.pd-open { transform: translateX(0); visibility: visible; }
+#pd-panel header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; }
+#pd-close { background: none; border: 0; color: inherit; font-size: 20px; }
+#pd-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 20px; }
+#pd-body > label { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+#pd-info { display: block; margin-top: 10px; opacity: .6; }
+
+/* 一行一个功能 */
+.pd-row { border-bottom: 1px solid var(--SmartThemeBorderColor); }
+.pd-row.pd-dragging { background: rgba(127,127,127,.25); }
+.pd-head { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.pd-head .pd-icon { width: 22px; text-align: center; }
+.pd-head span { flex: 1; }
+.pd-arrow { transition: transform .2s; }
+.pd-expanded .pd-arrow { transform: rotate(90deg); }
+.pd-grip { padding: 14px 10px; opacity: .5; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pd-slot { display: none; padding-bottom: 8px; }
+.pd-expanded .pd-slot { display: block; }
+.pd-action { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 42px; margin-bottom: 6px; padding: 8px 10px; background: transparent; color: inherit; border: 1px solid var(--SmartThemeBorderColor); border-radius: 10px; }
+
+/* 让借来的面板乖乖待在侧边栏里 */
+#pd-panel .pd-slot > .drawer-content {
+  display: block !important; position: static !important;
+  width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  height: auto !important; max-height: none !important;
+  margin: 0 !important; transform: none !important;
+  opacity: 1 !important; visibility: visible !important;
+  box-sizing: border-box; overflow-x: auto;
 }
 
-#pd-panel header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--SmartThemeBorderColor);
-}
-#pd-close {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 20px;
-  cursor: pointer;
-}
+/* 隐藏顶栏图标 */
+body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle { display: none !important; }
 
-#pd-body {
-  flex: 1;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 12px 20px;
-}
-#pd-body h4 { margin: 16px 0 8px; }
-
-#pd-top,
-#pd-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.pd-action {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 10px;
-  text-align: left;
-  border: 1px solid var(--SmartThemeBorderColor);
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-#pd-settings #extensions_settings,
-#pd-settings #extensions_settings2 {
-  width: 100%;
-  min-width: 0;
-}
-
-#pd-hide-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-/* 只藏图标，弹出的面板不受影响 */
-body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle {
-  display: none !important;
-}
+/* TT 适配：输入框沉底，顶部背景往上延伸 */
+body.pd-tt-fit #form_sheld { margin-bottom: 0 !important; }
+body.pd-tt-fit #sheld { bottom: 0 !important; height: calc(100dvh - var(--topBarBlockSize) - var(--tt-inset-top, 0px)) !important; max-height: none !important; }
+#pd-topfill { display: none; }
+body.pd-tt-fit #pd-topfill { display: block; position: fixed; top: 0; left: 0; width: 100vw; height: var(--tt-inset-top, env(safe-area-inset-top, 0px)); z-index: 3000; pointer-events: none; }
