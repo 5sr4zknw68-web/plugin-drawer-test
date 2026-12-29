@@ -13,6 +13,9 @@ jQuery(() => {
         <button id="pd-close" type="button" title="关闭"><i class="fa-solid fa-xmark"></i></button>
       </header>
       <div id="pd-body">
+        <h4>顶栏功能</h4>
+        <div id="pd-top"></div>
+        <label id="pd-hide-row"><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
         <h4>快捷功能</h4>
         <div id="pd-actions"></div>
         <h4>插件设置</h4>
@@ -24,10 +27,46 @@ jQuery(() => {
   // 记录设置区原来的位置，关闭时放回去
   const moved = [];
 
+  // 顶栏按钮：只“遥控”原按钮，不搬动它们
+  function buildTop() {
+    const $box = $('#pd-top').empty();
+    $('#top-settings-holder > .drawer').each(function () {
+      const toggle = this.querySelector(':scope > .drawer-toggle');
+      if (!toggle) return;
+      const icon = toggle.querySelector('.drawer-icon') || toggle;
+      const name = icon.getAttribute('title') || toggle.getAttribute('title') || this.id || '未命名';
+      const fa = Array.from(icon.classList).filter(c => c.startsWith('fa-')).join(' ');
+
+      const $btn = $('<button type="button" class="pd-action"></button>');
+      if (fa) $btn.append($('<i></i>').attr('class', fa));
+      $btn.append($('<span></span>').text(name));
+      $btn.on('click', () => {
+        close();
+        setTimeout(() => toggle.click(), 80);
+      });
+      $box.append($btn);
+    });
+    if (!$box.children().length) $box.text('没有找到顶栏按钮');
+  }
+
+  // 隐藏顶栏图标的开关（会记住选择）
+  function setHideTop(on) {
+    $('body').toggleClass('pd-hide-top', on);
+    $('#pd-hide').prop('checked', on);
+    try { localStorage.setItem('pd-hide-top', on ? '1' : '0'); } catch (e) {}
+  }
+  let saved = false;
+  try { saved = localStorage.getItem('pd-hide-top') === '1'; } catch (e) {}
+  setHideTop(saved);
+  $('#pd-hide').on('change', function () { setHideTop(this.checked); });
+
   // 魔棒菜单里的按钮：在侧边栏里做一份“遥控器”
   function buildActions() {
     const $box = $('#pd-actions').empty();
-    $('#extensionsMenu .list-group-item').each(function () {
+    const all = $('#extensionsMenu').find('.list-group-item, .interactable').toArray();
+    // 去掉嵌套的重复项
+    const items = all.filter(el => !all.some(other => other !== el && other.contains(el)));
+    $(items).each(function () {
       const original = this;
       const text = $(original).text().trim();
       const hidden = $(original).parentsUntil('#extensionsMenu').addBack()
@@ -65,6 +104,7 @@ jQuery(() => {
   }
 
   function open() {
+    buildTop();
     buildActions();
     borrowSettings();
     $('#pd-panel, #pd-mask').addClass('pd-open');

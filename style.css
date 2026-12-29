@@ -77,6 +77,7 @@
 }
 #pd-body h4 { margin: 16px 0 8px; }
 
+#pd-top,
 #pd-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -100,4 +101,16 @@
 #pd-settings #extensions_settings2 {
   width: 100%;
   min-width: 0;
+}
+
+#pd-hide-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* 只藏图标，弹出的面板不受影响 */
+body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle {
+  display: none !important;
 }
