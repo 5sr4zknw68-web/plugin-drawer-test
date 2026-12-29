@@ -24,6 +24,7 @@ jQuery(() => {
 
   function collapse() {
     if (borrowed) {
+      borrowed.el.className = borrowed.cls; // 还原原来的状态
       borrowed.mark.replaceWith(borrowed.el);
       borrowed = null;
     }
@@ -54,8 +55,10 @@ jQuery(() => {
     if (el.classList.contains('openDrawer')) drawer.querySelector('.drawer-toggle')?.click();
     const mark = document.createComment('pd');
     el.before(mark);
+    borrowed = { el, mark, cls: el.className };
     slot.append(el);
-    borrowed = { el, mark };
+    el.classList.remove('closedDrawer');
+    el.classList.add('openDrawer', 'pinnedOpen');
   }
 
   function addRow(key, name, iconClass, fill) {

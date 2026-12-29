@@ -66,3 +66,11 @@ body.pd-tt-fit #form_sheld { margin-bottom: 0 !important; }
 body.pd-tt-fit #sheld { bottom: 0 !important; height: calc(100dvh - var(--topBarBlockSize) - var(--tt-inset-top, 0px)) !important; max-height: none !important; }
 #pd-topfill { display: none; }
 body.pd-tt-fit #pd-topfill { display: block; position: fixed; top: 0; left: 0; width: 100vw; height: var(--tt-inset-top, env(safe-area-inset-top, 0px)); z-index: 3000; pointer-events: none; }
+
+/* 防止展开后是空白 */
+#pd-panel .pd-slot > .drawer-content,
+#pd-panel .pd-slot > .drawer-content * { content-visibility: visible !important; }
+#pd-panel .pd-slot > .drawer-content {
+  color: var(--SmartThemeBodyColor) !important;
+  background: transparent !important;
+}
