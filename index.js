@@ -62,7 +62,36 @@ jQuery(() => {
     return cls ? el.tagName.toLowerCase() + cls : null;
   }
 
+  function pick() {
+    close();
+    const $layer = $('<div id="pd-pick"><span>点一下要隐藏的悬浮窗（点空白处取消）</span></div>').appendTo('body');
+    $layer.on('click', e => {
+      $layer.remove();
+      let el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || el === document.body || el.closest('#pd-handle')) return;
+      while (el.parentElement && el.parentElement !== document.body) {
+        const r = el.parentElement.getBoundingClientRect();
+        if (!r.width || r.width > 160 || r.height > 160) break;
+        el = el.parentElement;
+      }
+      const r = el.getBoundingClientRect();
+      if (r.width > 220 || r.height > 220) return;
+      let sel = selectorOf(el);
+      if (!sel) {
+        const parts = [];
+        for (let n = el; n && n !== document.body; n = n.parentElement) {
+          parts.unshift(`${n.tagName.toLowerCase()}:nth-child(${[...n.parentElement.children].indexOf(n) + 1})`);
+        }
+        sel = 'body > ' + parts.join(' > ');
+      }
+      hiddenFloats[sel] = el.title || el.textContent.trim().slice(0, 12) || el.id || '点选的悬浮窗';
+      save('pd-floats', hiddenFloats);
+      applyFloats();
+    });
+  }
+
   function floatList(slot) {
+    $('<button type="button" class="pd-action">👆 手动点选要隐藏的悬浮窗</button>').on('click', pick).appendTo(slot);
     const found = { ...hiddenFloats };
     document.querySelectorAll('body *').forEach(el => {
       if (el.closest('#pd-panel, #pd-handle, #pd-mask, #top-settings-holder, #form_sheld')) return;
@@ -86,7 +115,7 @@ jQuery(() => {
       });
       slot.append($label[0]);
     });
-    if (!slot.children.length) slot.textContent = '没有找到悬浮窗';
+    
   }
 
   function borrow(drawer, slot) {
@@ -226,20 +255,33 @@ jQuery(() => {
   place();
 
   // ---------- 开关 ----------
-  function paintTop() {
-    const fill = document.getElementById('pd-topfill');
-    fill.removeAttribute('style');
-    for (const [sel, pseudo] of [['#top-bar'], ['#top-bar', '::before'], ['#top-settings-holder'], ['#top-settings-holder', '::before']]) {
+  // 把背景画到网页最底层 (html)，让它延伸进安全区
+  function paintRoot(on) {
+    const root = document.documentElement;
+    ['background-image', 'background-color', 'background-size', 'background-position'].forEach(p => root.style.removeProperty(p));
+    if (!on) return;
+    const solid = c => c && c !== 'transparent' && !/,\s*0\)$/.test(c);
+    const color = (...list) => {
+      for (const sel of list) {
+        const el = document.querySelector(sel);
+        const c = el && getComputedStyle(el).backgroundColor;
+        if (solid(c)) return c;
+      }
+      return getComputedStyle(root).getPropertyValue('--SmartThemeBlurTintColor').trim();
+    };
+    let image = 'none';
+    for (const sel of ['#bg_custom', '#bg1', 'body']) {
       const el = document.querySelector(sel);
-      if (!el) continue;
-      const s = getComputedStyle(el, pseudo || null);
-      const clear = s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent';
-      if (clear && s.backgroundImage === 'none') continue;
-      fill.style.backgroundColor = s.backgroundColor;
-      fill.style.backgroundImage = s.backgroundImage;
-      fill.style.backgroundSize = s.backgroundSize;
-      return;
+      const img = el && getComputedStyle(el).backgroundImage;
+      if (img && img !== 'none') { image = img; break; }
     }
+    const top = color('#top-bar', '#top-settings-holder', 'body');
+    if (image === 'none') image = `linear-gradient(${top} 50%, ${color('#form_sheld', '#send_form', 'body')} 50%)`;
+    const set = (p, v) => root.style.setProperty(p, v, 'important');
+    set('background-color', top);
+    set('background-image', image);
+    set('background-size', 'cover');
+    set('background-position', 'center');
   }
   function showInfo() {
     const css = getComputedStyle(document.documentElement);
@@ -251,7 +293,7 @@ jQuery(() => {
       $('body').toggleClass(cls, on);
       $(id).prop('checked', on);
       save(key, on);
-      if (cls === 'pd-tt-fit' && on) setTimeout(paintTop, 500);
+      if (cls === 'pd-tt-fit') setTimeout(() => paintRoot(on), 800);
     };
     $(id).on('change', function () { set(this.checked); });
     set(load(key, false) === true);

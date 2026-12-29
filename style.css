@@ -61,11 +61,9 @@
 /* 隐藏顶栏图标 */
 body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle { display: none !important; }
 
-/* TT 适配：输入框沉底，顶部背景往上延伸 */
-body.pd-tt-fit #form_sheld { margin-bottom: 0 !important; }
-body.pd-tt-fit #sheld { bottom: 0 !important; height: calc(100dvh - var(--topBarBlockSize) - var(--tt-inset-top, 0px)) !important; max-height: none !important; }
+/* TT 适配：背景铺到底 */
+body.pd-tt-fit { background-color: transparent !important; }
 #pd-topfill { display: none; }
-body.pd-tt-fit #pd-topfill { display: block; position: fixed; top: 0; left: 0; width: 100vw; height: var(--tt-inset-top, env(safe-area-inset-top, 0px)); z-index: 3000; pointer-events: none; }
 
 /* 防止展开后是空白 */
 #pd-panel .pd-slot > .drawer-content,
@@ -74,3 +72,6 @@ body.pd-tt-fit #pd-topfill { display: block; position: fixed; top: 0; left: 0; w
   color: var(--SmartThemeBodyColor) !important;
   background: transparent !important;
 }
+
+#pd-pick { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; z-index: 2147483647; background: rgba(0,0,0,.15); }
+#pd-pick span { position: absolute; top: 40%; left: 10%; right: 10%; text-align: center; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.75); color: #fff; pointer-events: none; }
