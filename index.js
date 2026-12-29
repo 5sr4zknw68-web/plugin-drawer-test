@@ -13,9 +13,8 @@ jQuery(() => {
         <div id="pd-list"></div>
         <label><input type="checkbox" id="pd-hide"> 隐藏原顶栏图标</label>
         <label><input type="checkbox" id="pd-tt"> TT 顶部和底部适配</label>
-        <label>填充方式 <select id="pd-fill"><option value="auto">自动取色</option><option value="color">手动纯色</option><option value="wall">壁纸</option></select></label>
-        <label>顶部颜色 <input type="color" id="pd-c1"></label>
-        <label>底部颜色 <input type="color" id="pd-c2"></label>
+        <label>填充方式 <select id="pd-fill"><option value="wall">跟随壁纸</option><option value="color">纯色</option></select></label>
+        <label>纯色颜色 <input type="color" id="pd-c1"></label>
         <small id="pd-info"></small>
       </div>
     </aside>
@@ -258,62 +257,30 @@ jQuery(() => {
   place();
 
   // ---------- 开关 ----------
-  // 把背景画到网页最底层 (html)，让它延伸进安全区
+  // 把壁纸或纯色同时铺给 html 和 body，让它延伸进安全区
   function paintRoot(on) {
-    const root = document.documentElement;
-    ['background-image', 'background-color', 'background-size', 'background-position'].forEach(p => root.style.removeProperty(p));
-    if (!on) return;
-    const solid = c => c && c !== 'transparent' && !/,\s*0\)$/.test(c);
-    const color = (...list) => {
-      for (const sel of list) {
-        const el = document.querySelector(sel);
-        const c = el && getComputedStyle(el).backgroundColor;
-        if (solid(c)) return c;
+    for (const el of [document.documentElement, document.body]) {
+      ['background-image', 'background-color', 'background-size', 'background-position'].forEach(p => el.style.removeProperty(p));
+      if (!on) continue;
+      const set = (p, v) => el.style.setProperty(p, v, 'important');
+      set('background-color', load('pd-c1', '#f4f4f4'));
+      if (load('pd-fill3', 'wall') === 'color') {
+        set('background-image', 'none');
+        continue;
       }
-      return getComputedStyle(root).getPropertyValue('--SmartThemeBlurTintColor').trim();
-    };
-    let image = 'none';
-    for (const sel of ['#bg_custom', '#bg1', 'body']) {
-      const el = document.querySelector(sel);
-      const img = el && getComputedStyle(el).backgroundImage;
-      if (img && img !== 'none') { image = img; break; }
+      const bg = ['#bg_custom', '#bg1']
+        .map(sel => document.querySelector(sel))
+        .map(n => n && getComputedStyle(n).backgroundImage)
+        .find(v => v && v !== 'none');
+      if (bg) {
+        set('background-image', bg);
+        set('background-size', 'cover');
+        set('background-position', 'center');
+      }
     }
-    const top = color('#top-bar', '#top-settings-holder', 'body');
-    let base = top;
-    const mode = load('pd-fill2', 'auto');
-    if (mode === 'auto') {
-      // 依次查看元素本身和装饰层，取第一个不透明的颜色
-      const pickColor = sels => {
-        for (const sel of sels) {
-          const el = document.querySelector(sel);
-          if (!el) continue;
-          for (const pseudo of [null, '::before', '::after']) {
-            const st = getComputedStyle(el, pseudo);
-            const found = [st.backgroundColor, ...(st.backgroundImage.match(/rgba?\([^)]*\)/g) || [])];
-            const c = found.find(v => {
-              const n = v.match(/[\d.]+/g);
-              return n && (n.length < 4 || Number(n[3]) > 0.3);
-            });
-            if (c) return c.replace(/rgba\(([^,]+,[^,]+,[^,]+),[^)]+\)/, 'rgb($1)');
-          }
-        }
-        return getComputedStyle(document.body).backgroundColor;
-      };
-      base = pickColor(['#top-bar', '#top-settings-holder', '#chat', 'body']);
-      image = `linear-gradient(${base} 50%, ${pickColor(['#form_sheld', '#send_form', '#chat', 'body'])} 50%)`;
-    }
-    if (mode === 'color') {
-      base = load('pd-c1', '#f4f4f4');
-      image = `linear-gradient(${base} 50%, ${load('pd-c2', '#808389')} 50%)`;
-    }
-    if (image === 'none') image = `linear-gradient(${top} 50%, ${color('#form_sheld', '#send_form', 'body')} 50%)`;
-    const set = (p, v) => root.style.setProperty(p, v, 'important');
-    set('background-color', base);
-    set('background-image', image);
-    set('background-size', 'cover');
-    set('background-position', 'center');
   }
-  [['#pd-fill', 'pd-fill2', 'auto'], ['#pd-c1', 'pd-c1', '#f4f4f4'], ['#pd-c2', 'pd-c2', '#808389']].forEach(([id, key, def]) => {
+
+  [['#pd-fill', 'pd-fill3', 'wall'], ['#pd-c1', 'pd-c1', '#f4f4f4']].forEach(([id, key, def]) => {
     $(id).val(load(key, def)).on('input change', function () {
       save(key, this.value);
       paintRoot($('body').hasClass('pd-tt-fit'));

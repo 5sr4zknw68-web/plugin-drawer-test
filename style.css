@@ -61,8 +61,6 @@
 /* 隐藏顶栏图标 */
 body.pd-hide-top #top-settings-holder > .drawer > .drawer-toggle { display: none !important; }
 
-/* TT 适配：背景铺到底 */
-body.pd-tt-fit { background-color: transparent !important; }
 #pd-topfill { display: none; }
 
 /* 防止展开后是空白 */
