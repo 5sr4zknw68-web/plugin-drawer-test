@@ -48,6 +48,47 @@ jQuery(() => {
     if (!slot.children.length) slot.textContent = '暂时没有快捷功能';
   }
 
+  // ---------- 悬浮窗隐藏 ----------
+  let hiddenFloats = load('pd-floats', {}); // { 选择器: 名字 }
+  const floatStyle = $('<style id="pd-float-style"></style>').appendTo('head');
+  function applyFloats() {
+    floatStyle.text(Object.keys(hiddenFloats).map(s => s + '{display:none !important}').join('\n'));
+  }
+  applyFloats();
+
+  function selectorOf(el) {
+    if (el.id) return '#' + CSS.escape(el.id);
+    const cls = [...el.classList].map(c => '.' + CSS.escape(c)).join('');
+    return cls ? el.tagName.toLowerCase() + cls : null;
+  }
+
+  function floatList(slot) {
+    const found = { ...hiddenFloats };
+    document.querySelectorAll('body *').forEach(el => {
+      if (el.closest('#pd-panel, #pd-handle, #pd-mask, #top-settings-holder, #form_sheld')) return;
+      const s = getComputedStyle(el);
+      if (s.position !== 'fixed' || s.display === 'none' || s.visibility === 'hidden') return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 20 || r.height < 20 || r.width > 140 || r.height > 140) return;
+      const sel = selectorOf(el);
+      if (!sel || found[sel]) return;
+      const text = el.title || el.textContent.trim().slice(0, 12) || el.id || el.classList[0];
+      found[sel] = text;
+    });
+    Object.entries(found).forEach(([sel, name]) => {
+      const $label = $('<label class="pd-action"><input type="checkbox"><span></span></label>');
+      $label.find('span').text('隐藏 ' + name);
+      $label.find('input').prop('checked', sel in hiddenFloats).on('change', function () {
+        if (this.checked) hiddenFloats[sel] = name;
+        else delete hiddenFloats[sel];
+        save('pd-floats', hiddenFloats);
+        applyFloats();
+      });
+      slot.append($label[0]);
+    });
+    if (!slot.children.length) slot.textContent = '没有找到悬浮窗';
+  }
+
   function borrow(drawer, slot) {
     const el = drawer.querySelector(':scope > .drawer-content');
     if (!el) return;
@@ -87,6 +128,7 @@ jQuery(() => {
   function buildList() {
     $('#pd-list').empty();
     addRow('quick', '快捷插件功能', 'fa-solid fa-bolt', quickActions);
+    addRow('floats', '悬浮窗管理', 'fa-solid fa-eye-slash', floatList);
     $('#top-settings-holder > .drawer').each(function () {
       const drawer = this;
       const icon = drawer.querySelector('.drawer-icon');
